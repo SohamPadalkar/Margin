@@ -71,10 +71,15 @@ final _pdfPageProvider = FutureProvider.autoDispose
     });
 
 final _pdfTextProvider = FutureProvider.autoDispose
-    .family<({String text, Set<String> headings})?, (String, int, int)>((
-      ref,
-      request,
-    ) async {
+    .family<
+      ({
+        String text,
+        Set<String> headings,
+        Set<String> subsections,
+        bool reflowEligible,
+      })?,
+      (String, int, int)
+    >((ref, request) async {
       final (path, page, count) = request;
       final pages = await Future.wait([
         ref.watch(_pdfPageProvider((path, page)).future),
@@ -91,6 +96,8 @@ final _pdfTextProvider = FutureProvider.autoDispose
           after: page + 1 < count ? pages.last : null,
         ),
         headings: current.headings,
+        subsections: current.subsections,
+        reflowEligible: current.reflowEligible,
       );
     });
 
@@ -219,7 +226,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     );
     if (!mounted) return;
     if (selected is PdfChapter) {
-      _pendingSection = _reflowPdf && selected.isSubsection ? selected : null;
+      _pendingSection = _reflowPdf ? selected : null;
       _go(selected.page, 0);
     } else if (selected is int) {
       _pendingSection = null;
@@ -376,6 +383,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     final reflow = pdfText?.asData?.value;
     final text = reflow?.text ?? section.text;
     final headings = reflow?.headings ?? const <String>{};
+    final subsections = reflow?.subsections ?? const <String>{};
     final pending = _pendingSection;
     var visibleOffset = _offset;
     if (pending != null &&
@@ -391,7 +399,9 @@ class _ReaderState extends ConsumerState<_Reader> {
         }
       });
     }
-    final fixedLayout = image != null || (pdfPage != null && text.isEmpty);
+    final fixedLayout =
+        image != null ||
+        (pdfPage != null && (text.isEmpty || reflow?.reflowEligible == false));
     final style =
         AppTypography.reader(
           color: colors.textPrimary,
@@ -475,6 +485,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                     style.height,
                     style.fontFamily,
                     headings,
+                    subsections,
                     scaler,
                     direction,
                   );
@@ -482,7 +493,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                     _paragraphs = readerParagraphs(
                       text,
                       headings,
-                      subsections: headings.where(isPdfSubsection).toSet(),
+                      subsections: subsections,
                     );
                     _starts = paginateReader(
                       text: text,

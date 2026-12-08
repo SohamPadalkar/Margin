@@ -16,7 +16,7 @@ void main() {
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  test('joins wrapped PDF lines and preserves blank lines', () async {
+  test('preserves visible line-end hyphens and blank paragraphs', () async {
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'text');
       expect(call.arguments, {'path': 'book.pdf', 'page': 4});
@@ -24,7 +24,7 @@ void main() {
     });
     expect(
       (await readPdfPageText('book.pdf', 4))?.text,
-      'A readable line continues here.\n\nThe next paragraph.',
+      'A read-able line continues here.\n\nThe next paragraph.',
     );
   });
 
@@ -32,6 +32,7 @@ void main() {
     'scans PDF chapters in batches and skips repeated running headings',
     () async {
       messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'typographySamples') return [];
         expect(call.method, 'chapterLines');
         final first = (call.arguments as Map)['page'];
         return first == 0
@@ -61,6 +62,29 @@ void main() {
       expect(chapters.map((chapter) => chapter.page), [0, 16]);
     },
   );
+
+  test('keeps numbered subsections without a detected chapter', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'chapterLines');
+      return [
+        [
+          {'text': '4.2 Cache organization'},
+          {'text': '4.2.1 Associativity'},
+        ],
+      ];
+    });
+    final chapters = await readPdfChapters(
+      'textbook.pdf',
+      1,
+      isActive: () => true,
+    );
+    expect(chapters.map((chapter) => chapter.label), [
+      '4.2 Cache organization',
+      '4.2.1 Associativity',
+    ]);
+    expect(chapters.map((chapter) => chapter.page), [0, 0]);
+    expect(chapters.map((chapter) => chapter.level), [2, 3]);
+  });
 
   testWidgets('double tap zooms and another double tap resets', (tester) async {
     final bytes = base64Decode(

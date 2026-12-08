@@ -58,12 +58,12 @@ class PdfContents extends ConsumerWidget {
                               final chapter = items[index];
                               return ListTile(
                                 contentPadding: EdgeInsetsDirectional.only(
-                                  start: chapter.isSubsection ? 36 : 16,
+                                  start: 16 + (chapter.level - 1) * 20,
                                   end: 16,
                                 ),
                                 title: Text(
                                   chapter.label,
-                                  style: chapter.isSubsection
+                                  style: chapter.level > 1
                                       ? Theme.of(context).textTheme.bodyMedium
                                       : null,
                                 ),
