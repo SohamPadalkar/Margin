@@ -33,6 +33,24 @@ class BookRepository {
     await _db.into(_db.books).insert(book);
   }
 
+  Future<Book> saveImportedBook(
+    BooksCompanion book, {
+    required String? missingPath,
+  }) {
+    return _db.transaction(() async {
+      final existing = await getBookByHash(book.fileHash.value);
+      if (existing == null) {
+        await insertBook(book);
+        return (await getBook(book.id.value))!;
+      }
+      if (existing.filePath != missingPath) return existing;
+      await (_db.update(_db.books)
+            ..where((table) => table.id.equals(existing.id)))
+          .write(BooksCompanion(filePath: book.filePath));
+      return (await getBook(existing.id))!;
+    });
+  }
+
   // Remove a book's database record.
   Future<void> deleteBook(String id) async {
     await (_db.delete(_db.books)..where((table) => table.id.equals(id))).go();

@@ -5,12 +5,18 @@ import '../features/home/presentation/home_screen.dart';
 import '../features/library/presentation/library_screen.dart';
 import '../features/activity/presentation/activity_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/reader/presentation/reader_screen.dart';
 import 'app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/home',
     routes: [
+      GoRoute(
+        path: '/read/:id',
+        builder: (context, state) =>
+            ReaderScreen(bookId: state.pathParameters['id']!),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return AppShell(navigationShell: navigationShell);

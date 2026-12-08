@@ -1,14 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../activity/data/reading_activity.dart';
 
 class DailyGoalCard extends StatelessWidget {
-  final int minutesRead;
+  final Duration elapsed;
   final int goalMinutes;
 
   const DailyGoalCard({
     super.key,
-    required this.minutesRead,
+    required this.elapsed,
     required this.goalMinutes,
   });
 
@@ -18,7 +19,7 @@ class DailyGoalCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     final progress = goalMinutes > 0
-        ? (minutesRead / goalMinutes).clamp(0.0, 1.0).toDouble()
+        ? (elapsed.inSeconds / (goalMinutes * 60)).clamp(0.0, 1.0).toDouble()
         : 0.0;
 
     return Container(
@@ -45,11 +46,14 @@ class DailyGoalCard extends StatelessWidget {
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.end,
                   children: [
-                    Text('$minutesRead', style: text.displayMedium),
+                    Text(
+                      readingDurationLabel(elapsed),
+                      style: text.displayMedium,
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(left: 6, bottom: 7),
                       child: Text(
-                        '/ $goalMinutes min',
+                        'of $goalMinutes min',
                         style: text.bodyMedium?.copyWith(
                           color: colors.textSecondary,
                         ),

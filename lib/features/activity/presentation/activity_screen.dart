@@ -1,14 +1,21 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/section_heading.dart';
 import '../../home/presentation/widgets/daily_goal_card.dart';
+import '../../library/providers/library_providers.dart';
+import '../data/reading_activity.dart';
 
-class ActivityScreen extends StatelessWidget {
+class ActivityScreen extends ConsumerWidget {
   const ActivityScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activity = ref.watch(readingActivityProvider);
+    final now = DateTime.now();
+    final finished = ref.watch(finishedBooksProvider).asData?.value.length ?? 0;
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
 
@@ -23,11 +30,11 @@ class ActivityScreen extends StatelessWidget {
               Text('Your activity.', style: text.displayMedium),
               const SizedBox(height: 8),
               Text(
-                'Small steps make remarkable journeys.',
+                'Read for at least one minute to count a streak day.',
                 style: text.bodyMedium?.copyWith(color: colors.textSecondary),
               ),
               const SizedBox(height: 32),
-              const DailyGoalCard(minutesRead: 0, goalMinutes: 15),
+              DailyGoalCard(elapsed: activity.timeOn(now), goalMinutes: 15),
               const SizedBox(height: 32),
               const SectionHeading(title: 'Reading journey'),
               const SizedBox(height: 16),
@@ -37,7 +44,7 @@ class ActivityScreen extends StatelessWidget {
                     child: _statCard(
                       context,
                       icon: Icons.local_fire_department_outlined,
-                      value: '0',
+                      value: activity.streakAsOf(now).toString(),
                       label: 'Day streak',
                     ),
                   ),
@@ -46,7 +53,7 @@ class ActivityScreen extends StatelessWidget {
                     child: _statCard(
                       context,
                       icon: Icons.check_circle_outline,
-                      value: '0',
+                      value: finished.toString(),
                       label: 'Books finished',
                     ),
                   ),
@@ -59,7 +66,7 @@ class ActivityScreen extends StatelessWidget {
                     child: _statCard(
                       context,
                       icon: Icons.schedule_rounded,
-                      value: '0m',
+                      value: readingDurationLabel(activity.total),
                       label: 'Time reading',
                     ),
                   ),
@@ -68,7 +75,7 @@ class ActivityScreen extends StatelessWidget {
                     child: _statCard(
                       context,
                       icon: Icons.emoji_events_outlined,
-                      value: '0',
+                      value: activity.longestStreak.toString(),
                       label: 'Longest streak',
                     ),
                   ),
@@ -77,11 +84,17 @@ class ActivityScreen extends StatelessWidget {
               const SizedBox(height: 32),
               const SectionHeading(title: 'Reading history'),
               const SizedBox(height: 16),
-              Text(
-                'Your reading sessions will appear here '
-                'once you start reading.',
-                style: text.bodyMedium?.copyWith(color: colors.textSecondary),
-              ),
+              if (activity.readingDays.isEmpty)
+                const Text(
+                  'Reading time will appear here once you open a book.',
+                )
+              else
+                for (final day in activity.readingDays.take(30))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(DateFormat.yMMMd().format(day)),
+                    trailing: Text(readingDurationLabel(activity.timeOn(day))),
+                  ),
             ],
           ),
         ),

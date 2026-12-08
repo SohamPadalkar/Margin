@@ -1,12 +1,17 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../library/providers/library_providers.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/section_heading.dart';
+import '../../activity/data/reading_activity.dart';
 import 'widgets/daily_goal_card.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   String _greeting(int hour) {
@@ -16,10 +21,16 @@ class HomeScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref
+        .watch(currentlyReadingProvider)
+        .asData
+        ?.value
+        .firstOrNull;
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final now = DateTime.now();
+    final activity = ref.watch(readingActivityProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -50,7 +61,10 @@ class HomeScreen extends StatelessWidget {
                           size: 20,
                         ),
                         const SizedBox(width: 5),
-                        Text('0', style: text.titleMedium),
+                        Text(
+                          activity.streakAsOf(now).toString(),
+                          style: text.titleMedium,
+                        ),
                       ],
                     ),
                   ),
@@ -73,11 +87,22 @@ class HomeScreen extends StatelessWidget {
                 style: text.bodyMedium?.copyWith(color: colors.textSecondary),
               ),
               const SizedBox(height: 28),
-              const DailyGoalCard(minutesRead: 0, goalMinutes: 15),
+              DailyGoalCard(elapsed: activity.timeOn(now), goalMinutes: 15),
               const SizedBox(height: 32),
               const SectionHeading(title: 'Continue reading'),
               const SizedBox(height: 16),
-              _emptyReadingCard(context),
+              if (current == null)
+                _emptyReadingCard(context)
+              else
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.auto_stories_outlined),
+                    title: Text(current.title),
+                    subtitle: Text(current.author),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/read/${current.id}'),
+                  ),
+                ),
               const SizedBox(height: 32),
               SectionHeading(
                 title: 'Your week',
@@ -85,7 +110,7 @@ class HomeScreen extends StatelessWidget {
                 onAction: () => context.go('/activity'),
               ),
               const SizedBox(height: 16),
-              _weekOverview(context, now),
+              _weekOverview(context, now, activity),
               const SizedBox(height: 32),
               Center(
                 child: Text(
@@ -146,7 +171,11 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _weekOverview(BuildContext context, DateTime now) {
+  Widget _weekOverview(
+    BuildContext context,
+    DateTime now,
+    ReadingActivity activity,
+  ) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -154,6 +183,12 @@ class HomeScreen extends StatelessWidget {
     return Row(
       children: List.generate(7, (index) {
         final isToday = now.weekday == index + 1;
+        final day = DateTime(
+          now.year,
+          now.month,
+          now.day - now.weekday + index + 1,
+        );
+        final didRead = activity.timeOn(day) >= ReadingActivity.streakThreshold;
 
         return Expanded(
           child: Column(
@@ -168,7 +203,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 child: Icon(
-                  Icons.remove_rounded,
+                  didRead ? Icons.check_rounded : Icons.remove_rounded,
                   size: 14,
                   color: colors.textSecondary,
                 ),

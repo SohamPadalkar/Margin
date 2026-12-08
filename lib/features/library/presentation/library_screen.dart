@@ -1,100 +1,122 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../data/book_importer.dart';
+import '../providers/library_providers.dart';
 
-class LibraryScreen extends StatelessWidget {
+class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
 
-  void _showImportMessage(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Book importing is coming in the next milestone.'),
-      ),
-    );
+  @override
+  ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends ConsumerState<LibraryScreen> {
+  bool _importing = false;
+
+  Future<void> _import() async {
+    if (_importing) return;
+    setState(() => _importing = true);
+    try {
+      final book = await BookImporter(ref.read(bookRepositoryProvider)).pick();
+      if (mounted && book != null) context.push('/read/${book.id}');
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is FormatException ? error.message : 'Could not import this book. Check that the file is available and readable.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = Theme.of(context).textTheme;
-
+    final books = ref.watch(libraryBooksProvider);
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('Your library.', style: text.displayMedium),
-                  ),
-                  IconButton(
-                    tooltip: 'Import book',
-                    onPressed: () => _showImportMessage(context),
-                    icon: Icon(
-                      Icons.add_rounded,
-                      color: colors.accent,
-                      size: 28,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'A collection of worlds waiting to be explored.',
-                style: text.bodyMedium?.copyWith(color: colors.textSecondary),
-              ),
-              const SizedBox(height: 24),
-              Divider(color: colors.border),
-              const SizedBox(height: 12),
-              Text(
-                '0 BOOKS',
-                style: text.bodySmall?.copyWith(
-                  color: colors.textSecondary,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.menu_book_outlined,
-                          size: 72,
-                          color: colors.accent,
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          'Every story starts somewhere.',
-                          style: text.headlineMedium,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Add an EPUB book to begin your collection.',
-                          style: text.bodyMedium?.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 24),
-                        FilledButton.icon(
-                          onPressed: () => _showImportMessage(context),
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('Import your first book'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
+      appBar: AppBar(
+        title: const Text('Library'),
+        actions: [
+          IconButton(
+            tooltip: 'Import book',
+            onPressed: _importing ? null : _import,
+            icon: const Icon(Icons.add_rounded),
+          ),
+          const SizedBox(width: 12),
+        ],
+        bottom: _importing
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
+      ),
+      body: books.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(
+          child: TextButton(
+            onPressed: () => ref.invalidate(libraryBooksProvider),
+            child: const Text('Could not load library. Retry'),
           ),
         ),
+        data: (books) {
+          if (books.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.auto_stories_outlined, size: 48),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Your library is empty',
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'EPUB, TXT, Markdown, HTML, FB2, DOCX, CBZ and PDF on Android',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: _importing ? null : _import,
+                      child: const Text('Import a book'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                itemCount: books.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final book = books[index];
+                  return ListTile(
+                    leading: const Icon(Icons.menu_book_outlined),
+                    title: Text(book.title),
+                    subtitle: Text(book.author),
+                    trailing: book.progress > 0
+                        ? Text('${(book.progress * 100).round()}%')
+                        : null,
+                    onTap: () => context.push('/read/${book.id}'),
+                  );
+                },
+              ),
+            ),
+          );
+        },
       ),
     );
   }
