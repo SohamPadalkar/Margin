@@ -77,66 +77,91 @@ List<int> paginateReader({
   required TextDirection direction,
 }) {
   if (text.isEmpty || size.width <= 1 || size.height <= 1) return const [0];
-  final painter = TextPainter(
-    text: readerTextSpan(text, style, paragraphs),
-    textDirection: direction,
-    textScaler: scaler,
-  )..layout(maxWidth: size.width);
-  try {
-    final lines = <({int offset, double top, double bottom})>[];
-    for (final line in painter.computeLineMetrics()) {
-      final top = line.baseline - line.ascent;
-      final bottom = line.baseline + line.descent;
-      final position = painter.getPositionForOffset(
-        Offset(line.left + line.width / 2, (top + bottom) / 2),
-      );
-      final offset = painter.getLineBoundary(position).start;
-      if (lines.isEmpty || offset > lines.last.offset) {
-        lines.add((offset: offset, top: top, bottom: bottom));
-      }
+  // Bound each native layout even when an EPUB spine item holds many chapters.
+  const layoutWindow = 4096;
+  final starts = [0];
+  final headingOffsets = {
+    for (final paragraph in paragraphs)
+      if (paragraph.heading) paragraph.start,
+  };
+  var paragraphIndex = 0;
+  while (true) {
+    final start = starts.last;
+    var limit = (start + layoutWindow).clamp(start, text.length);
+    if (limit < text.length && (text.codeUnitAt(limit) & 0xfc00) == 0xdc00) {
+      limit--;
     }
-    final starts = [0];
-    final headingOffsets = {
-      for (final paragraph in paragraphs)
-        if (paragraph.heading) paragraph.start,
-    };
-    var first = 0;
-    var paragraphIndex = 0;
-    while (first < lines.length - 1) {
-      var end = first + 1;
-      while (end < lines.length &&
-          lines[end].bottom - lines[first].top <= size.height) {
-        end++;
-      }
-      if (end == lines.length) break;
+    final painter = TextPainter(
+      text: readerTextSpan(text, style, paragraphs, start: start, end: limit),
+      textDirection: direction,
+      textScaler: scaler,
+    );
+    try {
+      painter.layout(maxWidth: size.width);
+      final lines = painter.computeLineMetrics();
 
-      while (paragraphIndex + 1 < paragraphs.length &&
-          paragraphs[paragraphIndex + 1].start <= lines[end].offset) {
-        paragraphIndex++;
+      // Resolving a line's character offset requires a native text hit test.
+      // Only do that for lines near a page break.
+      int offsetAt(int index) {
+        final line = lines[index];
+        final top = line.baseline - line.ascent;
+        final bottom = line.baseline + line.descent;
+        final position = painter.getPositionForOffset(
+          Offset(line.left + line.width / 2, (top + bottom) / 2),
+        );
+        return start + painter.getLineBoundary(position).start;
       }
 
-      // Prefer a nearby paragraph boundary and keep a heading with its text.
-      if (paragraphs.isNotEmpty) {
-        final paragraph = paragraphs[paragraphIndex];
-        for (
-          var candidate = end - 1;
-          candidate > first && candidate >= end - 3;
-          candidate--
-        ) {
-          final paragraphStart = lines[candidate].offset == paragraph.start;
-          final headingStart = headingOffsets.contains(lines[candidate].offset);
-          if (paragraphStart || headingStart) {
-            end = candidate;
-            break;
+      var first = 0;
+      while (first < lines.length - 1) {
+        final top = lines[first].baseline - lines[first].ascent;
+        var end = first + 1;
+        while (end < lines.length &&
+            lines[end].baseline + lines[end].descent - top <= size.height) {
+          end++;
+        }
+        if (end == lines.length) break;
+
+        var offset = offsetAt(end);
+        while (offset <= starts.last && end + 1 < lines.length) {
+          end++;
+          offset = offsetAt(end);
+        }
+        if (offset <= starts.last || offset >= limit) break;
+
+        while (paragraphIndex + 1 < paragraphs.length &&
+            paragraphs[paragraphIndex + 1].start <= offset) {
+          paragraphIndex++;
+        }
+
+        // Prefer a nearby paragraph boundary and keep a heading with its text.
+        if (paragraphs.isNotEmpty) {
+          final paragraph = paragraphs[paragraphIndex];
+          for (
+            var candidate = end - 1;
+            candidate > first && candidate >= end - 3;
+            candidate--
+          ) {
+            final candidateOffset = offsetAt(candidate);
+            if (candidateOffset <= starts.last) continue;
+            final paragraphStart = candidateOffset == paragraph.start;
+            final headingStart = headingOffsets.contains(candidateOffset);
+            if (paragraphStart || headingStart) {
+              end = candidate;
+              offset = candidateOffset;
+              break;
+            }
           }
         }
+        starts.add(offset);
+        first = end;
       }
-      if (lines[end].offset >= text.length) break;
-      starts.add(lines[end].offset);
-      first = end;
+    } finally {
+      painter.dispose();
     }
-    return starts;
-  } finally {
-    painter.dispose();
+    if (limit == text.length) return starts;
+    // Re-layout the unfinished last page in the next window. A tall viewport
+    // may fit the entire window, so guarantee forward progress in that case.
+    if (starts.last == start) starts.add(limit);
   }
 }

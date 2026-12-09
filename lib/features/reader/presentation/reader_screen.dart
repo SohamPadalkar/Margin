@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -13,12 +14,14 @@ import '../../../core/theme/theme_provider.dart';
 import '../../activity/data/reading_activity.dart';
 import '../../library/providers/library_providers.dart';
 import '../data/reading_book.dart';
+import '../data/saved_passage.dart';
 import '../data/pdf_reflow.dart';
 import 'pdf_contents.dart';
 import 'reader_pagination.dart';
 import '../data/open_reading_book.dart';
 import 'reader_session.dart';
 import 'fixed_page_view.dart';
+import 'saved_passages.dart';
 
 class ReaderScreen extends ConsumerWidget {
   const ReaderScreen({super.key, required this.bookId});
@@ -111,6 +114,8 @@ class _Reader extends ConsumerStatefulWidget {
 }
 
 class _ReaderState extends ConsumerState<_Reader> {
+  static const _readerUi = MethodChannel('margin/reader_ui');
+  AppLifecycleListener? _readerUiLifecycle;
   late int _section;
   late int _offset;
   late double _fontSize;
@@ -126,14 +131,32 @@ class _ReaderState extends ConsumerState<_Reader> {
   List<int> _starts = const [0];
   PdfChapter? _pendingSection;
   List<ReaderParagraph> _paragraphs = const [];
+  List<SavedPassage> _passages = const [];
+  bool _savingPassages = false;
+  SavedPassage? _focusedPassage;
 
   String get _positionKey => 'margin_position_${widget.book.id}';
+  String get _passagesKey => 'margin_passages_${widget.book.id}';
+  bool get _supportsPassages =>
+      widget.book.filePath.toLowerCase().endsWith('.epub');
   List<ReadingSection> get _sections => widget.reading.sections;
 
   @override
   void initState() {
     super.initState();
+    if (Platform.isAndroid) {
+      unawaited(_setStatusBarHidden(true));
+      _readerUiLifecycle = AppLifecycleListener(
+        onResume: () => unawaited(_setStatusBarHidden(true)),
+      );
+    }
     final prefs = ref.read(sharedPreferencesProvider);
+    if (_supportsPassages) {
+      _passages = (prefs.getStringList(_passagesKey) ?? const [])
+          .map(SavedPassage.decode)
+          .nonNulls
+          .toList();
+    }
     final saved = prefs.getStringList(_positionKey) ?? const [];
     _section = (int.tryParse(saved.firstOrNull ?? '') ?? 0).clamp(
       0,
@@ -161,13 +184,212 @@ class _ReaderState extends ConsumerState<_Reader> {
 
   @override
   void dispose() {
+    _readerUiLifecycle?.dispose();
+    if (Platform.isAndroid) unawaited(_setStatusBarHidden(false));
     _session.dispose();
     super.dispose();
   }
 
+  Future<void> _setStatusBarHidden(bool hidden) async {
+    try {
+      await _readerUi.invokeMethod<void>('setStatusBarHidden', hidden);
+    } on MissingPluginException {
+      // The native host may still be running an earlier build.
+    } on PlatformException {
+      // The reader is still usable if the host cannot change its system UI.
+    }
+  }
+
   void _toggleControls() => setState(() => _showControls = !_showControls);
 
-  void _go(int section, int offset, {int? textLength}) {
+  Future<bool> _savePassages(List<SavedPassage> passages) async {
+    if (_savingPassages) return false;
+    _savingPassages = true;
+    try {
+      final saved = await ref
+          .read(sharedPreferencesProvider)
+          .setStringList(
+            _passagesKey,
+            passages.map((passage) => passage.encode()).toList(),
+          );
+      if (!saved) throw StateError('Could not save passages.');
+      if (mounted) setState(() => _passages = passages);
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save changes. Try again.')),
+        );
+      }
+      return false;
+    } finally {
+      _savingPassages = false;
+    }
+  }
+
+  Future<void> _saveSelection(
+    int section,
+    int start,
+    int end, {
+    bool highlight = false,
+    bool quote = false,
+    bool addNote = false,
+  }) async {
+    final existing = _passages
+        .where((item) => item.location == (section, start, end))
+        .firstOrNull;
+    var note = existing?.note ?? '';
+    if (addNote) {
+      final edited = await _session.whilePaused(
+        () => editPassageNote(context, note),
+      );
+      if (!mounted || edited == null || edited.isEmpty) return;
+      note = edited;
+    }
+    final passage = SavedPassage(
+      section: section,
+      start: start,
+      end: end,
+      text: _sections[section].text.substring(start, end),
+      highlighted: highlight || (existing?.highlighted ?? false),
+      quote: quote || (existing?.quote ?? false),
+      note: note,
+    );
+    final saved = await _savePassages([
+      passage,
+      ..._passages.where((item) => item.location != passage.location),
+    ]);
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              addNote
+                  ? 'Note saved'
+                  : quote
+                  ? 'Quote saved'
+                  : 'Highlight saved',
+            ),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 64),
+            action: SnackBarAction(
+              label: 'View',
+              onPressed: _showSavedPassages,
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> _showSavedPassages() async {
+    final selected = await _session.whilePaused(
+      () => showModalBottomSheet<SavedPassage>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) =>
+            SavedPassagesSheet(passages: _passages, save: _savePassages),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    if (selected.section < _sections.length) {
+      final text = _sections[selected.section].text;
+      if (selected.end <= text.length &&
+          text.substring(selected.start, selected.end) == selected.text) {
+        _go(selected.section, selected.start, focus: selected);
+        return;
+      }
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('This passage could not be found in this edition.'),
+      ),
+    );
+  }
+
+  Widget _selectablePage({
+    required String text,
+    required TextStyle style,
+    required Color highlight,
+    required int section,
+    required int start,
+    required int end,
+    required TextScaler scaler,
+    required TextDirection direction,
+  }) {
+    return SelectableText.rich(
+      passageTextSpan(
+        text,
+        start,
+        end,
+        style,
+        highlight,
+        _passages.where(
+          (item) =>
+              item.section == section &&
+              (item.highlighted || item.location == _focusedPassage?.location),
+        ),
+      ),
+      textScaler: scaler,
+      textDirection: direction,
+      onTap: _toggleControls,
+      contextMenuBuilder: (context, state) {
+        final selection = state.textEditingValue.selection;
+        final from = start + selection.start;
+        final to = start + selection.end;
+        final canSave =
+            selection.isValid &&
+            !selection.isCollapsed &&
+            to <= end &&
+            _sections[section].text.substring(from, to).trim().isNotEmpty;
+        void save({
+          bool highlight = false,
+          bool quote = false,
+          bool note = false,
+        }) {
+          state.hideToolbar();
+          state.userUpdateTextEditingValue(
+            state.textEditingValue.copyWith(
+              selection: TextSelection.collapsed(offset: selection.end),
+            ),
+            SelectionChangedCause.toolbar,
+          );
+          _saveSelection(
+            section,
+            from,
+            to,
+            highlight: highlight,
+            quote: quote,
+            addNote: note,
+          );
+        }
+
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: state.contextMenuAnchors,
+          buttonItems: [
+            if (canSave) ...[
+              ContextMenuButtonItem(
+                label: 'Highlight',
+                onPressed: () => save(highlight: true),
+              ),
+              ContextMenuButtonItem(
+                label: 'Save quote',
+                onPressed: () => save(quote: true),
+              ),
+              ContextMenuButtonItem(
+                label: 'Add note',
+                onPressed: () => save(note: true),
+              ),
+            ],
+            ...state.contextMenuButtonItems,
+          ],
+        );
+      },
+    );
+  }
+
+  void _go(int section, int offset, {int? textLength, SavedPassage? focus}) {
     final prefs = ref.read(sharedPreferencesProvider);
     final repository = ref.read(bookRepositoryProvider);
     final position = [section.toString(), offset.toString()];
@@ -178,6 +400,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     setState(() {
       _section = section;
       _offset = offset;
+      _focusedPassage = focus;
     });
     _pendingSave = _pendingSave.then((_) async {
       try {
@@ -373,7 +596,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final section = _sections[_section];
-    final image = section.image;
+    final comicEntry = section.comicEntry;
     final pdfPage = section.pdfPage;
     final pdfText = pdfPage != null && _reflowPdf
         ? ref.watch(
@@ -400,7 +623,7 @@ class _ReaderState extends ConsumerState<_Reader> {
       });
     }
     final fixedLayout =
-        image != null ||
+        comicEntry != null ||
         (pdfPage != null && (text.isEmpty || reflow?.reflowEligible == false));
     final style =
         AppTypography.reader(
@@ -428,7 +651,7 @@ class _ReaderState extends ConsumerState<_Reader> {
         child: Column(
           children: [
             SizedBox(
-              height: 54,
+              height: fixedLayout && !_showControls ? 0 : 54,
               child: Visibility(
                 visible: _showControls,
                 child: Row(
@@ -446,11 +669,17 @@ class _ReaderState extends ConsumerState<_Reader> {
                       onPressed: _contents,
                       icon: const Icon(Icons.format_list_bulleted),
                     ),
+                    if (_supportsPassages)
+                      IconButton(
+                        tooltip: 'Saved Passages',
+                        onPressed: _showSavedPassages,
+                        icon: const Icon(Icons.bookmark_outline),
+                      ),
                     IconButton(
                       tooltip: 'Reading appearance',
                       onPressed: () => _appearance(
                         pdf: pdfPage != null,
-                        comic: image != null,
+                        comic: comicEntry != null,
                       ),
                       icon: const Icon(Icons.text_fields),
                     ),
@@ -591,17 +820,28 @@ class _ReaderState extends ConsumerState<_Reader> {
                                               _section,
                                               _starts[page],
                                             )),
-                                            child: Text.rich(
-                                              readerTextSpan(
-                                                text,
-                                                style,
-                                                _paragraphs,
-                                                start: _starts[page],
-                                                end: end,
-                                              ),
-                                              textScaler: scaler,
-                                              textDirection: direction,
-                                            ),
+                                            child: _supportsPassages
+                                                ? _selectablePage(
+                                                    text: text,
+                                                    style: style,
+                                                    highlight: colors.highlight,
+                                                    section: _section,
+                                                    start: _starts[page],
+                                                    end: end,
+                                                    scaler: scaler,
+                                                    direction: direction,
+                                                  )
+                                                : Text.rich(
+                                                    readerTextSpan(
+                                                      text,
+                                                      style,
+                                                      _paragraphs,
+                                                      start: _starts[page],
+                                                      end: end,
+                                                    ),
+                                                    textScaler: scaler,
+                                                    textDirection: direction,
+                                                  ),
                                           )
                                         : pdfPage != null
                                         ? PdfFixedPage(
@@ -615,8 +855,10 @@ class _ReaderState extends ConsumerState<_Reader> {
                                                 : null,
                                             onNext: hasNext ? next : null,
                                           )
-                                        : FixedPageImage(
-                                            bytes: image!,
+                                        : ComicFixedPage(
+                                            key: ValueKey(comicEntry),
+                                            path: widget.book.filePath,
+                                            entry: comicEntry!,
                                             onToggleControls: _toggleControls,
                                             onPrevious: hasPrevious
                                                 ? previous
@@ -629,7 +871,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                             ),
                           ),
                           SizedBox(
-                            height: 54,
+                            height: fixedLayout && !_showControls ? 0 : 54,
                             child: Visibility(
                               visible: _showControls,
                               child: Row(

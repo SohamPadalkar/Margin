@@ -17,30 +17,57 @@ class BookImporter {
   final BookRepository repository;
 
   Future<Book?> pick() async {
-    final selected = await FilePicker.pickFile();
+    final selected = Platform.isWindows
+        ? await FilePicker.pickFile(
+            type: FileType.custom,
+            allowedExtensions: bookFormats,
+          )
+        : await FilePicker.pickFile();
     if (selected == null) return null;
-    final extension = selected.extension?.toLowerCase();
-    if (!bookFormats.contains(extension) && extension != 'pdf') {
+    return importFile(
+      selected.name,
+      selected.readAsByteStream(),
+      await getApplicationSupportDirectory(),
+    );
+  }
+
+  Future<Book> importFile(
+    String name,
+    Stream<List<int>> bytes,
+    Directory directory,
+  ) async {
+    final extension = p.extension(name).toLowerCase().replaceFirst('.', '');
+    if (extension == 'pdf' && !Platform.isAndroid) {
       throw const FormatException(
-        'Choose an EPUB, TXT, Markdown, HTML, FB2, DOCX, CBZ, or PDF file.',
+        'PDF reading is currently available on Android.',
       );
     }
-    final directory = await getApplicationSupportDirectory();
+    if (!bookFormats.contains(extension) && extension != 'pdf') {
+      final formats = Platform.isAndroid
+          ? [...bookFormats, 'pdf']
+          : bookFormats;
+      throw FormatException(
+        'Choose a supported book file (${formats.join(', ')}).',
+      );
+    }
     final shelf = await Directory(p.join(directory.path, 'books'))
         .create(recursive: true);
     final id = const Uuid().v4();
     final file = File(p.join(shelf.path, '$id.$extension'));
     var stored = false;
+    final maxBytes = extension == 'cbz' ? maxComicBytes : maxBookBytes;
     try {
       final sink = file.openWrite();
       var size = 0;
       try {
         await sink.addStream(
-          selected.readAsByteStream().map((chunk) {
+          bytes.map((chunk) {
             size += chunk.length;
-            if (size > 80 * 1024 * 1024) {
-              throw const FormatException(
-                'This version supports files up to 80 MB.',
+            if (size > maxBytes) {
+              throw FormatException(
+                extension == 'cbz'
+                    ? 'Choose a CBZ up to 1 GB.'
+                    : 'This version supports files up to 80 MB.',
               );
             }
             return chunk;
@@ -55,7 +82,6 @@ class BookImporter {
         return existing;
       }
 
-      final name = selected.name;
       final path = file.path;
       final parsed = await openReadingBook(path, name);
       final book = await repository.saveImportedBook(

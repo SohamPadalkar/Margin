@@ -9,12 +9,20 @@ import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
 
 const bookFormats = ['epub', 'txt', 'md', 'html', 'htm', 'fb2', 'docx', 'cbz'];
+const maxBookBytes = 80 * 1024 * 1024;
+const maxComicBytes = 1024 * 1024 * 1024;
+const _maxComicPageBytes = 32 * 1024 * 1024;
 
 class ReadingSection {
-  const ReadingSection(this.title, {this.text = '', this.image, this.pdfPage});
+  const ReadingSection(
+    this.title, {
+    this.text = '',
+    this.comicEntry,
+    this.pdfPage,
+  });
   final String title;
   final String text;
-  final Uint8List? image;
+  final String? comicEntry;
   final int? pdfPage;
 }
 
@@ -28,13 +36,18 @@ class ReadingBook {
     final title = p.basenameWithoutExtension(filename);
     final format = p.extension(path).toLowerCase();
     final file = File(path);
-    if (file.lengthSync() > 80 * 1024 * 1024) {
+    if (format == '.cbz') {
+      if (file.lengthSync() > maxComicBytes) {
+        throw const FormatException('Choose a CBZ up to 1 GB.');
+      }
+      return _withComicArchive(path, (archive) => _comic(archive, title));
+    }
+    if (file.lengthSync() > maxBookBytes) {
       throw const FormatException('This version supports files up to 80 MB.');
     }
     final bytes = file.readAsBytesSync();
     final book = switch (format) {
       '.epub' => _epub(_archive(bytes), title),
-      '.cbz' => _comic(_archive(bytes), title),
       '.docx' => _word(_archive(bytes), title),
       '.fb2' => _fiction(XmlDocument.parse(_decode(bytes)), title),
       '.html' || '.htm' => _textBook(title, _htmlText(_decode(bytes))),
@@ -215,29 +228,72 @@ ReadingBook _word(Archive archive, String title) {
   );
 }
 
+T _withComicArchive<T>(String path, T Function(Archive) read) {
+  final input = InputFileStream(path);
+  try {
+    final archive = ZipDecoder().decodeStream(input, throwOnError: true);
+    if (archive.length > 10000) {
+      throw const FormatException('This CBZ contains too many entries.');
+    }
+    return read(archive);
+  } on ArchiveException {
+    throw const FormatException(
+      'This CBZ is damaged or cannot be opened as a ZIP archive.',
+    );
+  } finally {
+    input.closeSync();
+  }
+}
+
+Uint8List loadComicPage(String path, String entry) =>
+    _withComicArchive(path, (archive) {
+      final file = archive.findFile(entry);
+      if (file == null ||
+          !file.isFile ||
+          file.size <= 0 ||
+          file.size > _maxComicPageBytes) {
+        throw const FormatException(
+          'This comic page is missing or is too large to open.',
+        );
+      }
+      return file.content;
+    });
+
 ReadingBook _comic(Archive archive, String title) {
   final images = archive.files
       .where(
         (file) =>
             file.isFile &&
-            !file.name.startsWith('__MACOSX/') &&
+            file.size > 0 &&
+            !file.name
+                .replaceAll('\\', '/')
+                .split('/')
+                .any((part) => part.startsWith('.') || part == '__MACOSX') &&
             const [
               '.jpg',
               '.jpeg',
               '.png',
               '.webp',
               '.gif',
+              '.bmp',
             ].contains(p.extension(file.name).toLowerCase()),
       )
       .toList();
+  if (images.isEmpty) {
+    throw const FormatException('This CBZ has no supported image pages.');
+  }
   final digits = RegExp(r'\d+');
   String sortKey(String value) => value.toLowerCase().replaceAllMapped(
     digits,
     (match) => match[0]!.padLeft(16, '0'),
   );
-  images.sort((a, b) => sortKey(a.name).compareTo(sortKey(b.name)));
+  final keys = {for (final file in images) file.name: sortKey(file.name)};
+  images.sort((a, b) {
+    final order = keys[a.name]!.compareTo(keys[b.name]!);
+    return order == 0 ? a.name.compareTo(b.name) : order;
+  });
   return ReadingBook(title, 'Unknown author', [
     for (final (index, file) in images.indexed)
-      ReadingSection('Page ${index + 1}', image: file.content),
+      ReadingSection('Page ${index + 1}', comicEntry: file.name),
   ]);
 }

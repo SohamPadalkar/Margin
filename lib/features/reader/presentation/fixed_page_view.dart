@@ -1,8 +1,73 @@
+import 'dart:isolate';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../data/open_reading_book.dart';
+import '../data/reading_book.dart';
+
+class ComicFixedPage extends StatefulWidget {
+  const ComicFixedPage({
+    super.key,
+    required this.path,
+    required this.entry,
+    required this.onToggleControls,
+    this.onPrevious,
+    this.onNext,
+  });
+
+  final String path;
+  final String entry;
+  final VoidCallback onToggleControls;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  State<ComicFixedPage> createState() => _ComicFixedPageState();
+}
+
+class _ComicFixedPageState extends State<ComicFixedPage> {
+  late final Future<Uint8List> _bytes = _load(widget.path, widget.entry);
+
+  static Future<Uint8List> _load(String path, String entry) =>
+      Isolate.run(() => loadComicPage(path, entry));
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List>(
+      future: _bytes,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final bytes = snapshot.data;
+        if (bytes == null) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('This comic page could not be opened.'),
+                if (widget.onNext != null)
+                  TextButton(
+                    onPressed: widget.onNext,
+                    child: const Text('Next page'),
+                  ),
+              ],
+            ),
+          );
+        }
+        return FixedPageImage(
+          bytes: bytes,
+          limitDecodeSize: true,
+          onToggleControls: widget.onToggleControls,
+          onPrevious: widget.onPrevious,
+          onNext: widget.onNext,
+        );
+      },
+    );
+  }
+}
 
 class PdfFixedPage extends StatefulWidget {
   const PdfFixedPage({
@@ -62,6 +127,7 @@ class FixedPageImage extends StatefulWidget {
     super.key,
     required this.bytes,
     this.themed = false,
+    this.limitDecodeSize = false,
     required this.onToggleControls,
     this.onPrevious,
     this.onNext,
@@ -69,6 +135,7 @@ class FixedPageImage extends StatefulWidget {
 
   final Uint8List bytes;
   final bool themed;
+  final bool limitDecodeSize;
   final VoidCallback onToggleControls;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
@@ -112,8 +179,16 @@ class _FixedPageImageState extends State<FixedPageImage> {
 
   @override
   Widget build(BuildContext context) {
-    final page = Image.memory(
-      widget.bytes,
+    final source = MemoryImage(widget.bytes);
+    final page = Image(
+      image: widget.limitDecodeSize
+          ? ResizeImage(
+              source,
+              width: 3200,
+              height: 3200,
+              policy: ResizeImagePolicy.fit,
+            )
+          : source,
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) =>
           const Center(child: Text('This page could not be displayed.')),

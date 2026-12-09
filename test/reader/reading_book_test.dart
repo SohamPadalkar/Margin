@@ -74,14 +74,39 @@ void main() {
     expect(book.sections.single.text, 'Hello world\n\nNext');
   });
 
-  test('sorts comic pages numerically', () {
-    final book = open(
-      'sample.cbz',
-      zip({'10.jpg': 'ten', '2.jpg': 'two', 'README': 'skip'}),
+  test(
+    'indexes nested CBZ pages in natural order and loads them on demand',
+    () {
+      final book = open(
+        'sample.cbz',
+        zip({
+          'Volume/10.JPG': 'ten',
+          'Volume/2.jpg': 'two',
+          'Volume/._1.jpg': 'skip',
+          '__MACOSX/01.jpg': 'skip',
+          'README': 'skip',
+        }),
+      );
+      final entries = book.sections
+          .map((section) => section.comicEntry!)
+          .toList();
+      expect(entries, ['Volume/2.jpg', 'Volume/10.JPG']);
+      final path = File.fromUri(directory.uri.resolve('sample.cbz')).path;
+      expect(utf8.decode(loadComicPage(path, entries.last)), 'ten');
+      expect(() => loadComicPage(path, 'missing.jpg'), throwsFormatException);
+    },
+  );
+
+  test('rejects a CBZ without supported image pages', () {
+    expect(
+      () => open('empty.cbz', zip({'ComicInfo.xml': '<ComicInfo/>'})),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('no supported image pages'),
+        ),
+      ),
     );
-    expect(book.sections.map((section) => utf8.decode(section.image!)), [
-      'two',
-      'ten',
-    ]);
   });
 }

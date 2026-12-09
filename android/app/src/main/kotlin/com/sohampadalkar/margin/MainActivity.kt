@@ -6,6 +6,9 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -18,9 +21,27 @@ class MainActivity : FlutterActivity() {
     private val pdfWorker = Executors.newSingleThreadExecutor()
     private val pdfAnalysisWorker = Executors.newSingleThreadExecutor()
     private var pdfChannel: MethodChannel? = null
+    private var readerUiChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        readerUiChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "margin/reader_ui")
+        readerUiChannel?.setMethodCallHandler { call, result ->
+            if (call.method != "setStatusBarHidden") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            val statusBars = WindowInsetsCompat.Type.statusBars()
+            if (call.arguments == true) {
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(statusBars)
+            } else {
+                controller.show(statusBars)
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            }
+            result.success(null)
+        }
         pdfChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "margin/pdf")
         pdfChannel?.setMethodCallHandler { call, result ->
             val path = call.argument<String>("path")
@@ -222,6 +243,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        readerUiChannel?.setMethodCallHandler(null)
+        readerUiChannel = null
         pdfChannel?.setMethodCallHandler(null)
         pdfChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
