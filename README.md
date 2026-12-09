@@ -1,52 +1,259 @@
-﻿# Margin
 
-**One page at a time.**
+<div align="center">
 
-Margin is an offline reader for Android. Bring your own books and comics, pick up where you left off, and build a reading habit with a daily goal and streaks.
+<img src="docs/branding/github_banner.png" alt="Margin — One page at a time." width="100%">
 
-## Download the 1.1.0 beta
+<br>
 
-Get the APK from [GitHub Releases](../../releases).
+**Less scrolling. More reading.**
 
-| Platform | File | Install |
-| --- | --- | --- |
-| Android (ARM64) | `Margin-1.1.0-Android-arm64.apk` | Download and open the APK. Android may prompt you to allow installs from the app that opened it. |
+A thoughtfully designed, offline-first reading app built to make reading a part of everyday life.
 
-## Reading in Margin
+[![Release](https://img.shields.io/badge/release-v1.1.0_beta-858F78?style=flat-square)](../../releases)
+![Platform](https://img.shields.io/badge/platform-Android-262923?style=flat-square)
+![Flutter](https://img.shields.io/badge/built_with-Flutter-02569B?style=flat-square&logo=flutter)
+![Offline](https://img.shields.io/badge/offline-first-858F78?style=flat-square)
 
-- Open **Library**, tap **+**, and choose a local EPUB or CBZ. Android also supports PDF reading.
-- Use **Continue reading** to return to your saved position, even offline.
-- Select EPUB text to highlight it, save a quote, or add a note. Open **Saved Passages** to revisit it.
-- Swipe through CBZ comics and zoom into individual panels. On Android, Margin hides the status bar while you read.
-- Choose **Paper**, **Dusk**, or **Midnight**, adjust text size and line spacing, and see your reading time, goal, and streak in **Activity**.
+[**Download Margin**](../../releases) · [Features](#features) · [Screenshots](#a-closer-look) · [Roadmap](#roadmap)
 
-Your books, progress, and Saved Passages are stored on the device you read on.
+</div>
 
-## Screenshots
+---
 
-| Continue reading | Library | Reading activity |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/home.jpg" alt="Margin Home with Continue reading and the daily goal" width="220"> | <img src="docs/screenshots/library.jpg" alt="Margin Library with imported books and progress" width="220"> | <img src="docs/screenshots/activity.jpg" alt="Reading activity with time, streaks, and history" width="220"> |
+## Why Margin?
 
-| Paper | Dusk | Midnight |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/paper.jpg" alt="Paper theme with a warm off-white background" width="220"> | <img src="docs/screenshots/dusk.jpg" alt="Dusk theme with a soft charcoal background" width="220"> | <img src="docs/screenshots/midnight.jpg" alt="Midnight theme with a black background" width="220"> |
+Our phones have become devices we instinctively reach for whenever we have a moment to spare. More often than not, that moment turns into endless scrolling.
 
-The screenshots are from a development build.
+Margin started with a simple question:
 
-## Run from source
+**What if reading was as effortless as opening a social media app?**
 
-Margin is built with Flutter, Riverpod, and Drift. Set up Flutter for Android or Windows using the [Flutter installation guide](https://docs.flutter.dev/install), then run these commands from the repository root.
+Margin is a personal reading space designed around simplicity, intentionality, and the joy of reading. Bring your own books, make yourself comfortable, and build a reading habit — one page at a time.
 
-```powershell
+No unnecessary distractions. No account required.
+
+Just you and your books.
+
+## Download
+
+Margin is currently available as an Android public beta.
+
+| Platform | Version | Availability |
+| :--- | :--- | :--- |
+| Android (ARM64) | v1.1.0 Beta | [Download APK](../../releases) |
+| Windows | In development | Planned |
+| iOS | Not available | Future consideration |
+
+### Installation
+
+1. Visit the [GitHub Releases](../../releases) page.
+2. Download `Margin-1.1.0-Android-arm64.apk`.
+3. Open the downloaded APK.
+4. Allow installation from your browser or file manager if prompted.
+5. Open Margin and import your first book.
+
+## A closer look
+
+<div align="center">
+
+<table>
+<tr>
+<td align="center"><b>Home</b></td>
+<td align="center"><b>Library</b></td>
+<td align="center"><b>Activity</b></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/home.jpg" width="240" alt="Margin Home"></td>
+<td><img src="docs/screenshots/library.jpg" width="240" alt="Personal Library"></td>
+<td><img src="docs/screenshots/activity.jpg" width="240" alt="Reading Activity"></td>
+</tr>
+<tr>
+<td align="center">Pick up where you left off.</td>
+<td align="center">Your books, your space.</td>
+<td align="center">Build a reading habit.</td>
+</tr>
+</table>
+
+</div>
+
+### A reading experience that feels like yours
+
+Choose an appearance that suits your environment, your mood, and your reading preferences.
+
+<div align="center">
+
+<table>
+<tr>
+<td align="center"><b>Paper</b></td>
+<td align="center"><b>Dusk</b></td>
+<td align="center"><b>Midnight</b></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/paper.jpg" width="240" alt="Paper reading theme"></td>
+<td><img src="docs/screenshots/dusk.jpg" width="240" alt="Dusk reading theme"></td>
+<td><img src="docs/screenshots/midnight.jpg" width="240" alt="Midnight reading theme"></td>
+</tr>
+<tr>
+<td align="center">Inspired by physical books.</td>
+<td align="center">Soft, comfortable darkness.</td>
+<td align="center">Minimal, immersive darkness.</td>
+</tr>
+</table>
+
+</div>
+
+<sub>Screenshots captured from a development build. Minor visual differences may exist in the released version.</sub>
+
+## Features
+
+### Your personal library
+
+- Import and organize your own books.
+- Support for EPUB, PDF, and CBZ files on Android.
+- Automatically saved reading progress.
+- Continue reading from where you left off.
+
+### Designed for reading
+
+- Three carefully designed reading themes.
+- Adjustable text size and line spacing.
+- Distraction-free, immersive reading.
+- PDF reading and experimental intelligent text reflow.
+- Comic book reading with swipe navigation and zoom.
+
+### Keep what matters
+
+- Highlight meaningful EPUB passages.
+- Save your favourite quotes.
+- Add personal notes.
+- Revisit everything through Saved Passages.
+
+### Build a reading habit
+
+- Track daily reading time.
+- Set personal reading goals.
+- Maintain reading streaks.
+- Explore your reading activity and history.
+
+### Offline by design
+
+- No account required.
+- Read without an internet connection.
+- Books, reading progress, notes, and highlights are stored locally.
+- Your reading space belongs to you.
+
+## Supported formats
+
+| Format | Support |
+| :--- | :--- |
+| EPUB | Customizable text reading, highlights and notes |
+| PDF | Native document reading and experimental text reflow |
+| CBZ | Comic reading, swipe navigation and zoom |
+
+## Built with
+
+| Technology | Purpose |
+| :--- | :--- |
+| Flutter | Cross-platform application framework |
+| Dart | Application development |
+| Riverpod | Reactive state management |
+| Drift | Local database and persistence |
+| SQLite | Offline data storage |
+| Kotlin | Native Android integrations |
+| SharedPreferences | Persistent application preferences |
+
+## Getting started with development
+
+### Prerequisites
+
+- Flutter SDK
+- Android SDK and Android Studio
+- Git
+- An Android device or emulator
+
+Follow the [Flutter installation guide](https://docs.flutter.dev/install) to configure your development environment.
+
+### Run locally
+
+```bash
+git clone https://github.com/SohamPadalkar/Margin.git
+cd Margin
+
 flutter pub get
 flutter analyze
 flutter test
+flutter run
 ```
 
-Use `flutter run -d windows` for Windows. For Android, connect a device with USB debugging enabled, run `flutter devices`, and pass the Android device ID to `flutter run -d`.
+### Build for Android
+
+```bash
+flutter build apk --release --target-platform android-arm64
+```
+
+A signed release build requires your own Android signing configuration. Private signing credentials are intentionally excluded from this repository.
+
+## Roadmap
+
+### Available in v1.1.0 Beta
+
+- [x] Personal book library
+- [x] EPUB reading
+- [x] PDF reading
+- [x] CBZ comic reading
+- [x] Reading progress persistence
+- [x] Paper, Dusk, and Midnight themes
+- [x] Highlights, quotes, and notes
+- [x] Reading goals and streaks
+- [x] Immersive reading
+- [x] Offline-first architecture
+
+### Looking ahead
+
+- [ ] Improved intelligent PDF reflow
+- [ ] More accurate chapter and heading detection
+- [ ] Expanded reading customization
+- [ ] Improved reading analytics
+- [ ] Windows desktop release
+- [ ] Optional cross-device synchronization
+- [ ] Reading challenges and social features
+- [ ] iOS support exploration
+
+## Beta notes
+
+Margin is under active development. Some features are still evolving.
+
+- PDF text reflow and chapter detection may vary depending on the document.
+- Native splash appearance may not always match the selected reading theme.
+- The current public APK targets ARM64 Android devices.
+- Reading data is currently device-local.
 
 ## Feedback
 
-For a bug report, include your device, OS version, Margin version, steps to reproduce, and the file format if relevant. [Open an issue](../../issues/new).
+Found a bug or have an idea that could make Margin better?
 
+[Open an issue](../../issues/new) and include your device, operating system, application version, and relevant details.
+
+Feedback from real readers will help shape the future of Margin.
+
+## Developer
+
+Designed and developed by **Soham Padalkar**.
+
+[GitHub](https://github.com/SohamPadalkar)
+
+---
+
+<div align="center">
+
+<img src="assets/branding/app_icon.png" width="72" alt="Margin logo">
+
+### margin.
+
+*One page at a time.*
+
+Made for people who want to read more.
+
+If Margin helps you build a reading habit, consider giving the repository a star.
+
+</div>

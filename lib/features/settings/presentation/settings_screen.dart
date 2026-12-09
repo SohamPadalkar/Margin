@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/margin_theme.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../../../core/widgets/margin_brand.dart';
 import '../../../core/widgets/section_heading.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -62,7 +63,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 child: Column(
                   children: [
-                    Text('margin.', style: text.displayMedium),
+                    const MarginBrand(height: 40),
                     const SizedBox(height: 8),
                     Text(
                       'One page at a time.',

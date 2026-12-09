@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/margin_brand.dart';
 import '../../../core/widgets/section_heading.dart';
 import '../../activity/data/reading_activity.dart';
 import 'widgets/daily_goal_card.dart';
@@ -22,11 +23,12 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final current = ref
-        .watch(currentlyReadingProvider)
-        .asData
-        ?.value
-        .firstOrNull;
+    final currentlyReading = ref.watch(currentlyReadingProvider);
+    if (currentlyReading.isLoading && !currentlyReading.hasValue) {
+      return const Scaffold(body: Center(child: MarginBrand(height: 40)));
+    }
+
+    final current = currentlyReading.asData?.value.firstOrNull;
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final now = DateTime.now();
@@ -42,7 +44,7 @@ class HomeScreen extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Text('margin.', style: text.displayMedium),
+                  const MarginBrand(),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(

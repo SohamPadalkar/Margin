@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 144" role="img" aria-labelledby="title">
+  <title id="title">Margin open-book M</title>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M100 44 C76 23 47 19 14 29 V101 C47 90 76 94 100 115 C124 94 153 90 186 101 V29 C153 19 124 23 100 44 Z M100 44 V115" stroke="#262923" stroke-width="12"/>
+    <path d="M35 40 V81" stroke="#858F78" stroke-width="10"/>
+  </g>
+</svg>
