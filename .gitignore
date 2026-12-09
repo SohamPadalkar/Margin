@@ -46,3 +46,34 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local configuration and signing credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+key.properties
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.key
+/Margin-Private-Signing/
+
+# Local release output and signed binaries
+*.apk
+*.aab
+*.idsig
+/Margin-*-Windows-*.zip
+/dist/
+/release-artifacts/
+
+# Local build tooling and private test books
+/.android-jni/
+/.flutter-sdk/
+/.margin-gradle/
+/.runtime-appdata/
+/local-books/
+Thumbs.db
+Desktop.ini

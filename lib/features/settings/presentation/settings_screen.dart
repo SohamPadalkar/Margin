@@ -72,7 +72,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Version 0.1.0 · Development',
+                      'Version 1.1.0',
                       style: text.bodySmall?.copyWith(
                         color: colors.textSecondary,
                       ),
